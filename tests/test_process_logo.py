@@ -14,8 +14,8 @@ NAVY = (0x12, 0x1E, 0x3C)
 
 
 def make_lockup(path):
-    """A 'wordmark' block on the left and a square 'symbol' on the right, transparent background."""
-    im = Image.new("RGBA", (400, 120), (0, 0, 0, 0))
+    """A 'wordmark' block on the left and a square 'symbol' on the right, on white paper (an opaque export)."""
+    im = Image.new("RGBA", (400, 120), (255, 255, 255, 255))
     d = ImageDraw.Draw(im)
     d.rectangle([20, 40, 220, 80], fill=NAVY + (255,))
     d.rectangle([300, 20, 380, 100], fill=GREEN + (255,))
