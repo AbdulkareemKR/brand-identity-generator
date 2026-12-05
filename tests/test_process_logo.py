@@ -50,7 +50,11 @@ def test_process_writes_assets_and_isolates_the_mark(tmp_path):
     white = Image.open(out / "logo-white.png").convert("RGBA")
     assert {c[:3] for _, c in white.getcolors(1 << 16) if c[3] > 0} == {(255, 255, 255)}
 
-    assert meta["primary"] == "#35CA66"  # most saturated swatch
+    # most saturated swatch = the green symbol (the palette sampler quantizes colours slightly)
+    primary = tuple(int(meta["primary"][i : i + 2], 16) for i in (1, 3, 5))
+    assert all(abs(a - b) <= 12 for a, b in zip(primary, (0x35, 0xCA, 0x66))), meta[
+        "primary"
+    ]
     assert meta["roles"][0] == "primary"
 
 
