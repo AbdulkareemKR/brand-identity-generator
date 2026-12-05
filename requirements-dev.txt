@@ -1,3 +1,0 @@
-# CI / test dependencies (the skill scripts themselves need only Pillow)
-pillow>=11
-pytest

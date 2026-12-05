@@ -1,0 +1,2 @@
+# The skill scripts need only Pillow (CI installs pytest itself)
+pillow>=11
