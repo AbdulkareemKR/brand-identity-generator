@@ -1,0 +1,47 @@
+# CI on our self-hosted Contabo runners ([self-hosted, contabo*]); no GitHub-hosted minutes.
+# Every push (any branch) runs the full checks; same-repo PRs show that push run. pull_request runs only for forks.
+name: ci
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}-${{ github.event_name == 'workflow_dispatch' && 'dispatch' || 'ci' }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  python:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
+    uses: AbdulkareemKR/ci-workflows/.github/workflows/python.yml@91b46a3bc53190f5bfb0de41d79b41357fd4606a # v1
+    permissions:
+      contents: read
+    with:
+      python-version: "3.12"
+      require-tests: true
+
+  security:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
+    uses: AbdulkareemKR/ci-workflows/.github/workflows/security.yml@91b46a3bc53190f5bfb0de41d79b41357fd4606a # v1
+    permissions:
+      contents: read
+    with:
+      base-sha: ${{ github.event.pull_request.base.sha || github.event.before }}
+
+  ci-gate:
+    # The one required check. The deploy job and the server-side gate look for this exact name.
+    if: always() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository)
+    needs: [python, security]
+    runs-on: [self-hosted, contabo]
+    timeout-minutes: 2
+    permissions: {}
+    steps:
+      - name: All checks passed
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          echo "$NEEDS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
+          echo "$NEEDS" | jq -e 'to_entries | all(.value.result == "success")' >/dev/null

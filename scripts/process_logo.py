@@ -23,7 +23,10 @@ Notes / best practices:
     - ALWAYS eyeball the outputs before wiring them in. A too-wide crop grabs a
       neighbor glyph; re-crop until the mark stands alone.
 """
-import sys, os, json, argparse
+
+import os
+import json
+import argparse
 from collections import Counter
 from PIL import Image, ImageDraw
 
@@ -75,18 +78,21 @@ def column_runs(mask, gap=6):
             if start is not None:
                 blanks += 1
                 if blanks > gap:
-                    runs.append((start, x - blanks)); start = None
+                    runs.append((start, x - blanks))
+                    start = None
     if start is not None:
         runs.append((start, w - 1))
     return runs
 
 
 def recolor_white(im):
-    px = im.load(); w, h = im.size
+    px = im.load()
+    w, h = im.size
     # does the source carry real transparency? sample alpha
     a_min = min(px[x, y][3] for x in range(0, w, 4) for y in range(0, h, 4))
     has_alpha = a_min < 250
-    out = Image.new("RGBA", (w, h), (0, 0, 0, 0)); op = out.load()
+    out = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    op = out.load()
     for y in range(h):
         for x in range(w):
             r, g, b, a = px[x, y]
@@ -101,7 +107,8 @@ def recolor_white(im):
 
 
 def pad_square(im, bg=(0, 0, 0, 0)):
-    w, h = im.size; s = max(w, h)
+    w, h = im.size
+    s = max(w, h)
     out = Image.new("RGBA", (s, s), bg)
     out.paste(im, ((s - w) // 2, (s - h) // 2), im)
     return out
@@ -111,7 +118,8 @@ def sample_palette(im, k=5):
     """Cluster-based palette: merge similar shades into one swatch each instead of
     returning six near-duplicates, and put the saturated hero color first."""
     small = im.convert("RGBA").resize((128, 128))
-    px = small.load(); c = Counter()
+    px = small.load()
+    c = Counter()
     for y in range(128):
         for x in range(128):
             r, g, b, a = px[x, y]
@@ -127,7 +135,10 @@ def sample_palette(im, k=5):
         for cl in clusters:
             cr, cg, cb = cl[0] / cl[3], cl[1] / cl[3], cl[2] / cl[3]
             if ((r - cr) ** 2 + (g - cg) ** 2 + (b - cb) ** 2) ** 0.5 < 60:
-                cl[0] += r * n; cl[1] += g * n; cl[2] += b * n; cl[3] += n
+                cl[0] += r * n
+                cl[1] += g * n
+                cl[2] += b * n
+                cl[3] += n
                 placed = True
                 break
         if not placed:
@@ -153,18 +164,27 @@ def derive_support(palette):
     """Complete a sampled palette into a usable system: keep the sampled brand
     colors, then add derived ink, surface, and background colors that brands
     always need. Returns (hexes, roles) aligned by index."""
-    def hx(rgb): return "#%02X%02X%02X" % rgb
-    def px(h): return tuple(int(h.lstrip("#")[i:i + 2], 16) for i in (0, 2, 4))
+
+    def hx(rgb):
+        return "#%02X%02X%02X" % rgb
+
+    def px(h):
+        return tuple(int(h.lstrip("#")[i : i + 2], 16) for i in (0, 2, 4))
+
     def dist(a, b):
         (r1, g1, b1), (r2, g2, b2) = px(a), px(b)
         return ((r1 - r2) ** 2 + (g1 - g2) ** 2 + (b1 - b2) ** 2) ** 0.5
+
     def luma(h):
         r, g, b = px(h)
         return 0.2126 * r + 0.7152 * g + 0.0722 * b
+
     def mix(h, to, f):
         r, g, b = px(h)
         tr, tg, tb = to
-        return hx((round(r + (tr - r) * f), round(g + (tg - g) * f), round(b + (tb - b) * f)))
+        return hx(
+            (round(r + (tr - r) * f), round(g + (tg - g) * f), round(b + (tb - b) * f))
+        )
 
     out = list(palette[:4])
     roles = ["primary"] + ["brand"] * (len(out) - 1)
@@ -174,12 +194,13 @@ def derive_support(palette):
         if len(out) >= 6:
             return
         if all(dist(h, e) > 40 for e in out):
-            out.append(h); roles.append(role)
+            out.append(h)
+            roles.append(role)
 
     if not any(luma(c) < 70 for c in out):
-        add(mix(prim, (10, 10, 14), 0.78), "ink")          # near-dark of the primary
-    add(mix(prim, (255, 255, 255), 0.72), "surface")       # soft tint for cards/sections
-    add(mix(prim, (255, 255, 255), 0.93), "background")    # pale page field
+        add(mix(prim, (10, 10, 14), 0.78), "ink")  # near-dark of the primary
+    add(mix(prim, (255, 255, 255), 0.72), "surface")  # soft tint for cards/sections
+    add(mix(prim, (255, 255, 255), 0.93), "background")  # pale page field
     return out, roles
 
 
@@ -207,8 +228,9 @@ def app_badge(mark_white, primary, size=512, radius_ratio=0.22, mark_ratio=0.6):
     badge = Image.new("RGBA", (size, size), (0, 0, 0, 0))
     rad = int(size * radius_ratio)
     plate = Image.new("RGBA", (size, size), (0, 0, 0, 0))
-    ImageDraw.Draw(plate).rounded_rectangle([0, 0, size - 1, size - 1], radius=rad,
-                                            fill=(r, g, b, 255))
+    ImageDraw.Draw(plate).rounded_rectangle(
+        [0, 0, size - 1, size - 1], radius=rad, fill=(r, g, b, 255)
+    )
     badge.alpha_composite(plate)
     m = mark_white.copy()
     mw = int(size * mark_ratio)
@@ -225,11 +247,14 @@ def process(logo_path, out="assets", mark_run="last", primary=None):
     mask = alpha_or_luma_mask(im)
     bbox = content_bbox(mask)
     if bbox:
-        im = im.crop(bbox); mask = mask.crop(bbox)
+        im = im.crop(bbox)
+        mask = mask.crop(bbox)
 
     written = {}
-    im.save(os.path.join(out, "logo-navy.png")); written["logo"] = "logo-navy.png"
-    recolor_white(im).save(os.path.join(out, "logo-white.png")); written["logo_white"] = "logo-white.png"
+    im.save(os.path.join(out, "logo-navy.png"))
+    written["logo"] = "logo-navy.png"
+    recolor_white(im).save(os.path.join(out, "logo-white.png"))
+    written["logo_white"] = "logo-white.png"
 
     mark_white_img = None
     runs = column_runs(mask)
@@ -242,16 +267,23 @@ def process(logo_path, out="assets", mark_run="last", primary=None):
         else:
             r = runs[int(mark_run)]
         pad = 4
-        crop = im.crop((max(0, r[0] - pad), 0, min(im.size[0], r[1] + 1 + pad), im.size[1]))
+        crop = im.crop(
+            (max(0, r[0] - pad), 0, min(im.size[0], r[1] + 1 + pad), im.size[1])
+        )
         cm = alpha_or_luma_mask(crop)
         vb = cm.getbbox()
         if vb:
             crop = crop.crop(vb)
         sq = pad_square(crop)
-        sq.save(os.path.join(out, "mark-navy.png")); written["mark"] = "mark-navy.png"
+        sq.save(os.path.join(out, "mark-navy.png"))
+        written["mark"] = "mark-navy.png"
         mark_white_img = recolor_white(sq)
-        mark_white_img.save(os.path.join(out, "mark-white.png")); written["mark_white"] = "mark-white.png"
-        note = "mark from run %s of %d runs; if wrong, try --mark-run first|<index>" % (r, len(runs))
+        mark_white_img.save(os.path.join(out, "mark-white.png"))
+        written["mark_white"] = "mark-white.png"
+        note = "mark from run %s of %d runs; if wrong, try --mark-run first|<index>" % (
+            r,
+            len(runs),
+        )
     else:
         note = "no column runs found; check the source image"
 
@@ -262,7 +294,13 @@ def process(logo_path, out="assets", mark_run="last", primary=None):
         app_badge(mark_white_img, prim).save(os.path.join(out, "app-badge.png"))
         written["app_badge"] = "app-badge.png"
 
-    meta = {"palette": palette, "roles": roles, "primary": "#%02X%02X%02X" % prim, "files": written, "note": note}
+    meta = {
+        "palette": palette,
+        "roles": roles,
+        "primary": "#%02X%02X%02X" % prim,
+        "files": written,
+        "note": note,
+    }
     with open(os.path.join(out, "palette.json"), "w") as f:
         json.dump(meta, f, indent=2)
     return meta
@@ -273,7 +311,11 @@ def main():
     ap.add_argument("logo")
     ap.add_argument("--out", default="assets")
     ap.add_argument("--mark-run", default="last", help="last | first | <index>")
-    ap.add_argument("--primary", default=None, help="badge color hex, e.g. #35CA66; default = most saturated sampled swatch")
+    ap.add_argument(
+        "--primary",
+        default=None,
+        help="badge color hex, e.g. #35CA66; default = most saturated sampled swatch",
+    )
     a = ap.parse_args()
 
     meta = process(a.logo, a.out, a.mark_run, a.primary)
