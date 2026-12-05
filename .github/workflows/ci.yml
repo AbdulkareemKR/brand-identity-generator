@@ -16,7 +16,7 @@ concurrency:
 jobs:
   python:
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
-    uses: AbdulkareemKR/ci-workflows/.github/workflows/python.yml@75b8c3cd367cba50215867560f668ad01fc81ab0 # v1
+    uses: AbdulkareemKR/ci-workflows/.github/workflows/python.yml@91b46a3bc53190f5bfb0de41d79b41357fd4606a # v1
     permissions:
       contents: read
     with:
@@ -25,7 +25,7 @@ jobs:
 
   security:
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
-    uses: AbdulkareemKR/ci-workflows/.github/workflows/security.yml@75b8c3cd367cba50215867560f668ad01fc81ab0 # v1
+    uses: AbdulkareemKR/ci-workflows/.github/workflows/security.yml@91b46a3bc53190f5bfb0de41d79b41357fd4606a # v1
     permissions:
       contents: read
     with:
